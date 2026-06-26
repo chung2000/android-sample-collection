@@ -1,0 +1,14 @@
+//
+// Created by chung on 2022-12-15.
+//
+
+#ifndef MY_WEBVIEWBRIDGE_APPLICATION_JCAT_H
+#define MY_WEBVIEWBRIDGE_APPLICATION_JCAT_H
+
+
+//class jcat {
+//
+//};
+
+
+#endif //MY_WEBVIEWBRIDGE_APPLICATION_JCAT_H

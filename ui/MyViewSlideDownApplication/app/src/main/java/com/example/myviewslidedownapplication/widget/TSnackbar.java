@@ -1,0 +1,988 @@
+package com.example.myviewslidedownapplication.widget;
+
+import android.annotation.TargetApi;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.content.res.Resources;
+import android.content.res.TypedArray;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.VectorDrawable;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
+import android.text.TextUtils;
+import android.util.AttributeSet;
+import android.util.DisplayMetrics;
+import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toolbar;
+
+import androidx.annotation.ColorInt;
+import androidx.annotation.DrawableRes;
+import androidx.annotation.IntDef;
+import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.res.ResourcesCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.ViewPropertyAnimatorListenerAdapter;
+
+import com.example.myviewslidedownapplication.R;
+import com.google.android.material.behavior.SwipeDismissBehavior;
+
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+
+public final class TSnackbar {
+
+    private static final String TAG = TSnackbar.class.getSimpleName();
+
+    private static Context context;
+
+    public static abstract class Callback {
+
+        public static final int DISMISS_EVENT_SWIPE = 0;
+        public static final int DISMISS_EVENT_ACTION = 1;
+        public static final int DISMISS_EVENT_TIMEOUT = 2;
+        public static final int DISMISS_EVENT_MANUAL = 3;
+        public static final int DISMISS_EVENT_CONSECUTIVE = 4;
+
+        @IntDef({
+                DISMISS_EVENT_SWIPE, DISMISS_EVENT_ACTION, DISMISS_EVENT_TIMEOUT,
+                DISMISS_EVENT_MANUAL, DISMISS_EVENT_CONSECUTIVE
+        })
+
+        @Retention(RetentionPolicy.SOURCE)
+        public @interface DismissEvent {
+
+        }
+
+        public void onDismissed(TSnackbar snackbar, @TSnackbar.Callback.DismissEvent int event) {
+
+        }
+
+        public void onShown(TSnackbar snackbar) {
+
+        }
+    }
+
+    @IntDef({LENGTH_INDEFINITE, LENGTH_SHORT, LENGTH_LONG})
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface Duration {
+    }
+
+    public static final int LENGTH_INDEFINITE = -2;
+    public static final int LENGTH_SHORT = -1;
+    public static final int LENGTH_LONG = 0;
+
+    private static final int ANIMATION_DURATION = 250;
+    private static final int ANIMATION_FADE_DURATION = 180;
+
+    private static final Handler sHandler;
+    private static final int MSG_SHOW = 0;
+    private static final int MSG_DISMISS = 1;
+
+    static {
+        sHandler = new Handler(Looper.getMainLooper(), new Handler.Callback() {
+            @Override
+            public boolean handleMessage(Message message) {
+                switch (message.what) {
+                    case MSG_SHOW:
+                        ((TSnackbar) message.obj).showView();
+                        return true;
+                    case MSG_DISMISS:
+                        ((TSnackbar) message.obj).hideView(message.arg1);
+                        return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    private final ViewGroup mParent;
+    private final Context mContext;
+    private final TSnackbar.SnackbarLayout mView;
+    private int mDuration;
+    private TSnackbar.Callback mCallback;
+
+    private boolean bIsShowingTrigger = false;
+
+    private TSnackbar(ViewGroup parent) {
+        mParent = parent;
+        mContext = parent.getContext();
+        LayoutInflater inflater = LayoutInflater.from(mContext);
+        mView = (TSnackbar.SnackbarLayout) inflater.inflate(R.layout.tsnackbar_layout, mParent, false);
+        bIsShowingTrigger = false;//
+    }
+
+    @NonNull
+    public static TSnackbar make(@NonNull View view, @NonNull CharSequence text, @TSnackbar.Duration int duration) {
+        TSnackbar snackbar = new TSnackbar(findSuitableParent(view));
+        snackbar.setText(text);
+        snackbar.setDuration(duration);
+
+        //타이틀만 있을때에는 하단 버튼 영역을 GONE 처리.
+        TSnackbar.SnackbarLayout snackView = (TSnackbar.SnackbarLayout)snackbar.getView();
+
+        return snackbar;
+    }
+
+    @NonNull
+    public static TSnackbar make(@NonNull View view, @StringRes int resId, @TSnackbar.Duration int duration) {
+        return make(view, view.getResources().getText(resId), duration);
+    }
+
+    private static ViewGroup findSuitableParent(View view) {
+        ViewGroup fallback = null;
+        do {
+            if (view instanceof CoordinatorLayout) {
+                return (ViewGroup) view;
+            } else if (view instanceof FrameLayout) {
+                if (view.getId() == android.R.id.content) {
+                    return (ViewGroup) view;
+                } else {
+                    fallback = (ViewGroup) view;
+                }
+            } else if (view instanceof androidx.appcompat.widget.Toolbar || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && view instanceof Toolbar)) {
+                /*
+                    If we return the toolbar here, the toast will be attached inside the toolbar.
+                    So we need to find a some sibling ViewGroup to the toolbar that comes after the toolbar
+                    If we don't find such view, the toast will be attached to the root activity view
+                 */
+                if (view.getParent() instanceof ViewGroup) {
+                    ViewGroup parent = (ViewGroup) view.getParent();
+
+                    // check if there's something else beside toolbar
+                    if (parent.getChildCount() > 1) {
+                        int childrenCnt = parent.getChildCount();
+                        int toolbarIdx;
+                        for (int i = 0; i < childrenCnt; i++) {
+                            // find the index of toolbar in the layout (most likely 0, but who knows)
+                            if (parent.getChildAt(i) == view) {
+                                toolbarIdx = i;
+                                // check if there's something else after the toolbar in the layout
+                                if (toolbarIdx < childrenCnt - 1) {
+                                    //try to find some ViewGroup where you can attach the toast
+                                    while (i < childrenCnt) {
+                                        i++;
+                                        View v = parent.getChildAt(i);
+                                        if (v instanceof ViewGroup) return (ViewGroup) v;
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+
+//                return (ViewGroup) view;
+            }
+
+            if (view != null) {
+                final ViewParent parent = view.getParent();
+                view = parent instanceof View ? (View) parent : null;
+            }
+        } while (view != null);
+
+        return fallback;
+    }
+
+    /**
+     * @deprecated Use {@link #setIconLeft(int, float)}
+     */
+    @Deprecated
+    public TSnackbar addIcon(int resource_id, int size) {
+        final TextView tv = mView.getMessageView();
+
+        tv.setCompoundDrawablesWithIntrinsicBounds(new BitmapDrawable(mContext.getResources(), Bitmap.createScaledBitmap(((BitmapDrawable) (ResourcesCompat.getDrawable(mContext.getResources(), resource_id, null))).getBitmap(), size, size, true)), null, null, null);
+
+        return this;
+    }
+
+    public TSnackbar setIconPadding(int padding) {
+        final TextView tv = mView.getMessageView();
+        tv.setCompoundDrawablePadding(padding);
+        return this;
+    }
+
+    public TSnackbar setIconLeft(@DrawableRes int drawableRes, float sizeDp) {
+        final TextView tv = mView.getMessageView();
+        Drawable drawable = ContextCompat.getDrawable(mContext, drawableRes);
+        if (drawable != null) {
+            drawable = fitDrawable(drawable, (int) convertDpToPixel(sizeDp, mContext));
+        } else {
+            throw new IllegalArgumentException("resource_id is not a valid drawable!");
+        }
+        final Drawable[] compoundDrawables = tv.getCompoundDrawables();
+        tv.setCompoundDrawables(drawable, compoundDrawables[1], compoundDrawables[2], compoundDrawables[3]);
+        return this;
+    }
+
+    public TSnackbar setIconRight(@DrawableRes int drawableRes, float sizeDp) {
+        final TextView tv = mView.getMessageView();
+        Drawable drawable = ContextCompat.getDrawable(mContext, drawableRes);
+        if (drawable != null) {
+            drawable = fitDrawable(drawable, (int) convertDpToPixel(sizeDp, mContext));
+        } else {
+            throw new IllegalArgumentException("resource_id is not a valid drawable!");
+        }
+        final Drawable[] compoundDrawables = tv.getCompoundDrawables();
+        tv.setCompoundDrawables(compoundDrawables[0], compoundDrawables[1], drawable, compoundDrawables[3]);
+        return this;
+    }
+
+    /**
+     * Overrides the max width of this snackbar's layout. This is typically not necessary; the snackbar
+     * width will be according to Google's Material guidelines. Specifically, the max width will be
+     * <p>
+     * To allow the snackbar to have a width equal to the parent view, set a value <= 0.
+     *
+     * @param maxWidth the max width in pixels
+     * @return this TSnackbar
+     */
+    public TSnackbar setMaxWidth(int maxWidth) {
+        mView.mMaxWidth = maxWidth;
+
+        return this;
+    }
+
+    private Drawable fitDrawable(Drawable drawable, int sizePx) {
+        if (drawable.getIntrinsicWidth() != sizePx || drawable.getIntrinsicHeight() != sizePx) {
+            if (drawable instanceof BitmapDrawable) {
+                drawable = new BitmapDrawable(mContext.getResources(), Bitmap.createScaledBitmap(getBitmap(drawable), sizePx, sizePx, true));
+            }
+        }
+        drawable.setBounds(0, 0, sizePx, sizePx);
+
+        return drawable;
+    }
+
+    private static float convertDpToPixel(float dp, Context context) {
+        Resources resources = context.getResources();
+        DisplayMetrics metrics = resources.getDisplayMetrics();
+        float px = dp * ((float) metrics.densityDpi / DisplayMetrics.DENSITY_DEFAULT);
+        return px;
+    }
+
+    @TargetApi(Build.VERSION_CODES.LOLLIPOP)
+    private static Bitmap getBitmap(VectorDrawable vectorDrawable) {
+        Bitmap bitmap = Bitmap.createBitmap(vectorDrawable.getIntrinsicWidth(),
+                vectorDrawable.getIntrinsicHeight(), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        vectorDrawable.setBounds(0, 0, canvas.getWidth(), canvas.getHeight());
+        vectorDrawable.draw(canvas);
+        return bitmap;
+    }
+
+    private static Bitmap getBitmap(Drawable drawable) {
+        if (drawable instanceof BitmapDrawable) {
+            return ((BitmapDrawable) drawable).getBitmap();
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            if (drawable instanceof VectorDrawable) {
+                return getBitmap((VectorDrawable) drawable);
+            }
+        }
+
+        throw new IllegalArgumentException("unsupported drawable type");
+
+    }
+
+    //No Usages
+    @NonNull
+    public TSnackbar setAction(@StringRes int resId, View.OnClickListener listener) {
+        return setAction(mContext.getText(resId), listener);
+    }
+
+    @NonNull
+    public TSnackbar setAction(CharSequence text, final View.OnClickListener listener) {
+        return setAction(text, true, listener);
+    }
+
+    @NonNull
+    public TSnackbar setAction(CharSequence text, final boolean shouldDismissOnClick, final View.OnClickListener listener) {
+        Logger.d(TAG, "setAction text= " + text);
+        final TextView tv = mView.getActionView();
+
+        if (TextUtils.isEmpty(text) || listener == null) {
+            tv.setVisibility(View.GONE);
+            tv.setOnClickListener(null);
+        } else {
+            tv.setVisibility(View.VISIBLE);
+            tv.setText(text);
+            tv.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    Logger.d(TAG, "#2 setAction onClick : 버튼 테스트");
+                    listener.onClick(view);
+                    if (shouldDismissOnClick) {
+                        dispatchDismiss(TSnackbar.Callback.DISMISS_EVENT_ACTION);
+                    }
+                }
+            });
+        }
+        return this;
+    }
+
+    @NonNull
+    public TSnackbar setActionTextColor(ColorStateList colors) {
+        final TextView tv = mView.getActionView();
+        tv.setTextColor(colors);
+        return this;
+    }
+
+    @NonNull
+    public TSnackbar setActionTextColor(@ColorInt int color) {
+        final TextView tv = mView.getActionView();
+        tv.setTextColor(color);
+        return this;
+    }
+
+
+    @NonNull
+    public TSnackbar setText(@NonNull CharSequence message) {
+        final TextView tv = mView.getMessageView();
+        tv.setText(message);
+        return this;
+    }
+
+
+    @NonNull
+    public TSnackbar setText(@StringRes int resId) {
+        return setText(mContext.getText(resId));
+    }
+
+    @NonNull
+    public TSnackbar setDuration(@TSnackbar.Duration int duration) {
+        mDuration = duration;
+        return this;
+    }
+
+    @TSnackbar.Duration
+    public int getDuration() {
+        return mDuration;
+    }
+
+
+    //timer 돌아가는 스낵바를 위해서
+    public static final int TSNACBAR_TIMER_NONE = -1;
+    private int mTimerTimeMs = TSNACBAR_TIMER_NONE;
+    private TSnackbarUtils.OnTimerListener onTimerListener = null;
+
+    /**
+     *
+     * @param timeMs
+     * @return
+     */
+    //타이머 전체 Handler, Runnable
+    private Handler TimerHandler = null;
+    private Runnable TimerRunnable = null;
+    //타이머의 남은 시간 이미지 Handler, Runnable
+    private Handler TimerImageHandler = null;
+    private Runnable TimerImageRunnable = null;
+
+    public TSnackbar setTimer(int timeMs) {
+        mTimerTimeMs = timeMs;
+
+        setDuration(LENGTH_INDEFINITE);//우선 무한대로 snackbar를 표현하고
+
+        //이미지를 set한다. - 타이머의 처음 시간(mTimerTimeMs)에 맞춰서
+        //final FrameLayout fl = mView.getTimerView();
+        //fl.setVisibility(View.VISIBLE);
+
+        //타이머 카운트 이미지
+        setTimerImageViewDrawable();
+
+        //mTimerTime의 값이 0초가 되면, snackbar가 닫히는 로직.
+        //Context context = BasicApp.getInstance().getContext();
+        TimerRunnable = new Runnable() {
+            @Override
+            public void run() {
+                Logger.d(TAG, "setTimer mTimerTimeMs= " + mTimerTimeMs + " and dismiss");
+                dismiss();
+                killTimer();
+            }
+        };
+        TimerHandler = new Handler(context.getMainLooper());
+        TimerHandler.postDelayed(TimerRunnable, timeMs);
+
+        //1초씩 줄어드는 타이머
+        calcTimer();
+
+        return this;
+    }
+    public TSnackbar setTimer(int timeMs, final TSnackbarUtils.OnTimerListener onTimerListener) {
+        mTimerTimeMs = timeMs;
+        this.onTimerListener = onTimerListener;
+
+        setDuration(LENGTH_INDEFINITE);//우선 무한대로 snackbar를 표현하고
+
+        //이미지를 set한다. - 타이머의 처음 시간(mTimerTimeMs)에 맞춰서
+        //final FrameLayout fl = mView.getTimerView();
+        //fl.setVisibility(View.VISIBLE);
+
+        //타이머 카운트 이미지
+        setTimerImageViewDrawable();
+
+        //mTimerTime의 값이 0초가 되면, snackbar가 닫히는 로직.
+        //Context context = BasicApp.getInstance().getContext();
+        TimerRunnable = new Runnable() {
+            @Override
+            public void run() {
+                Logger.d(TAG, "setTimer mTimerTimeMs= " + mTimerTimeMs + " and dismiss");
+                dismiss();
+                if (onTimerListener != null) {
+                    onTimerListener.OnTimerExpired();
+                }
+                killTimer();
+            }
+        };
+        TimerHandler = new Handler(context.getMainLooper());
+        TimerHandler.postDelayed(TimerRunnable, timeMs);
+
+        //1초씩 줄어드는 타이머
+        calcTimer();
+
+        return this;
+    }
+    public int getTimer() {
+        return mTimerTimeMs;
+    }
+    public boolean hasTimer() {
+        return (mTimerTimeMs != TSNACBAR_TIMER_NONE) ? true : false;
+    }
+    public void killTimer() {
+        Logger.d(TAG, "killTimer");
+
+        if (!hasTimer()) {
+            return;
+        }
+
+        mTimerTimeMs = TSNACBAR_TIMER_NONE;
+        if (this.onTimerListener != null) {
+            this.onTimerListener = null;
+        }
+        // Runnable 객체 제거
+        if (TimerHandler != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                if (TimerHandler.hasCallbacks(TimerRunnable)) {
+                    TimerHandler.removeCallbacks(TimerRunnable);
+                }
+            }
+            TimerHandler = null;
+        }
+        if (TimerRunnable != null) {
+            TimerRunnable = null;
+        }
+        if (TimerImageHandler != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                if (TimerImageHandler.hasCallbacks(TimerImageRunnable)) {
+                    TimerImageHandler.removeCallbacks(TimerImageRunnable);
+                }
+            }
+            TimerImageHandler = null;
+        }
+        if (TimerImageRunnable != null) {
+            TimerImageRunnable = null;
+        }
+    }
+
+    //timer를 계산한다.
+    private final int ONE_SECOND_MS = 1000;
+    private void calcTimer() {
+        //Context context = BasicApp.getInstance().getContext();
+        TimerImageRunnable = new Runnable() {
+            @Override
+            public void run() {
+                Logger.d(TAG, "calcTimer mTimerTimeMs= " + mTimerTimeMs);
+                if (mTimerTimeMs > 0) {
+                    //타이머 카운트 이미지
+                    setTimerImageViewDrawable();
+                    calcTimer();
+                }
+            }
+        };
+        TimerImageHandler = new Handler(context.getMainLooper());
+        TimerImageHandler.postDelayed(TimerImageRunnable, ONE_SECOND_MS);
+        mTimerTimeMs-=ONE_SECOND_MS;
+    }
+
+    //임시로 전화 다이얼 이미지를 사용함.
+    @DrawableRes
+    private int getTimerImageViewDrawable(int idx) {
+        int drawable = -1;
+//        switch(idx) {
+//            case 0:
+//                drawable = R.drawable.btn_pin_0_n;
+//                break;
+//            case 1:
+//                drawable = R.drawable.btn_pin_1_n;
+//                break;
+//            case 2:
+//                drawable = R.drawable.btn_pin_2_n;
+//                break;
+//            case 3:
+//                drawable = R.drawable.btn_pin_3_n;
+//                break;
+//            case 4:
+//                drawable = R.drawable.btn_pin_4_n;
+//                break;
+//            case 5:
+//                drawable = R.drawable.btn_pin_5_n;
+//                break;
+//            case 6:
+//                drawable = R.drawable.btn_pin_6_n;
+//                break;
+//            case 7:
+//                drawable = R.drawable.btn_pin_7_n;
+//                break;
+//            case 8:
+//                drawable = R.drawable.btn_pin_8_n;
+//                break;
+//            case 9:
+//                drawable = R.drawable.btn_pin_9_n;
+//                break;
+//            case 10:
+//                drawable = R.drawable.btn_pin_10_n;//임시로 생성.
+//                break;
+//        }
+
+        return drawable;
+    }
+
+    /**
+     *  타이머 카운트 이미지을 설정한다.
+     */
+    private void setTimerImageViewDrawable() {
+        //이미지를 set한다. - 타이머의 남은 시간(mTimerTimeMs)에 맞춰서
+        final ImageView iv = mView.getTimerImage();
+        int idx = (mTimerTimeMs/ONE_SECOND_MS);
+        int image_resource = getTimerImageViewDrawable(idx);
+        iv.setImageResource(image_resource);
+    }
+
+    @NonNull
+    public View getView() {
+        return mView;
+    }
+
+    public void show() {
+        SnackbarManager.getInstance().show(mDuration, mManagerCallback);
+    }
+
+    public void dismiss() {
+        dispatchDismiss(TSnackbar.Callback.DISMISS_EVENT_MANUAL);
+    }
+
+    private void dispatchDismiss(@TSnackbar.Callback.DismissEvent int event) {
+        SnackbarManager.getInstance().dismiss(mManagerCallback, event);
+    }
+
+    @NonNull
+    public TSnackbar setCallback(TSnackbar.Callback callback) {
+        mCallback = callback;
+        return this;
+    }
+
+    public TSnackbar setShowingTrigger(boolean isShowingTrigger) {
+        bIsShowingTrigger = isShowingTrigger;
+        return this;
+    }
+
+    public boolean isShown() {
+        return SnackbarManager.getInstance().isCurrent(mManagerCallback);
+    }
+
+    public boolean isShownOrQueued() {
+        return SnackbarManager.getInstance().isCurrentOrNext(mManagerCallback);
+    }
+
+    private final SnackbarManager.Callback mManagerCallback = new SnackbarManager.Callback() {
+        @Override
+        public void show() {
+            sHandler.sendMessage(sHandler.obtainMessage(MSG_SHOW, TSnackbar.this));
+        }
+
+        @Override
+        public void dismiss(int event) {
+            sHandler.sendMessage(sHandler.obtainMessage(MSG_DISMISS, event, 0, TSnackbar.this));
+        }
+    };
+
+    final void showView() {
+        if (mView.getParent() == null) {
+            final ViewGroup.LayoutParams lp = mView.getLayoutParams();
+
+            if (lp instanceof CoordinatorLayout.LayoutParams) {
+                final TSnackbar.Behavior behavior = new TSnackbar.Behavior();
+                behavior.setStartAlphaSwipeDistance(0.1f);
+                behavior.setEndAlphaSwipeDistance(0.6f);
+                behavior.setSwipeDirection(SwipeDismissBehavior.SWIPE_DIRECTION_START_TO_END);
+                behavior.setListener(new SwipeDismissBehavior.OnDismissListener() {
+                    @Override
+                    public void onDismiss(View view) {
+                        dispatchDismiss(TSnackbar.Callback.DISMISS_EVENT_SWIPE);
+                    }
+
+                    @Override
+                    public void onDragStateChanged(int state) {
+                        switch (state) {
+                            case SwipeDismissBehavior.STATE_DRAGGING:
+                            case SwipeDismissBehavior.STATE_SETTLING:
+
+                                SnackbarManager.getInstance().cancelTimeout(mManagerCallback);
+                                break;
+                            case SwipeDismissBehavior.STATE_IDLE:
+
+                                SnackbarManager.getInstance().restoreTimeout(mManagerCallback);
+                                break;
+                        }
+                    }
+                });
+                ((CoordinatorLayout.LayoutParams) lp).setBehavior(behavior);
+            }
+            mParent.addView(mView);
+        }
+
+        mView.setOnAttachStateChangeListener(new TSnackbar.SnackbarLayout.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                if (isShownOrQueued()) {
+                    sHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            onViewHidden(TSnackbar.Callback.DISMISS_EVENT_MANUAL);
+                        }
+                    });
+                }
+            }
+        });
+
+        if (ViewCompat.isLaidOut(mView)) {
+            animateViewIn();
+        } else {
+            mView.setOnLayoutChangeListener(new TSnackbar.SnackbarLayout.OnLayoutChangeListener() {
+                @Override
+                public void onLayoutChange(View view, int left, int top, int right, int bottom) {
+                    animateViewIn();
+                    mView.setOnLayoutChangeListener(null);
+                }
+            });
+        }
+    }
+
+    private void animateViewIn() {
+        float START_POSITION_Y = bIsShowingTrigger ? 40f : 0f;
+        mView.setTranslationY(-mView.getHeight()+START_POSITION_Y);
+        ViewCompat.animate(mView)
+                .translationY(0f)
+                .setInterpolator(AnimationUtils.FAST_OUT_SLOW_IN_INTERPOLATOR)
+                .setDuration(ANIMATION_DURATION)
+                .setListener(new ViewPropertyAnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationStart(View view) {
+                        mView.animateChildrenIn(ANIMATION_DURATION - ANIMATION_FADE_DURATION, ANIMATION_FADE_DURATION);
+                    }
+
+                    @Override
+                    public void onAnimationEnd(View view) {
+                        if (mCallback != null) {
+                            mCallback.onShown(TSnackbar.this);
+                        }
+                        SnackbarManager.getInstance().onShown(mManagerCallback);
+                    }
+                })
+                .start();
+
+    }
+
+    private void animateViewOut(final int event) {
+        float START_POSITION_Y = bIsShowingTrigger ? 40f : 0f;
+        ViewCompat.animate(mView)
+                .translationY(-mView.getHeight()+START_POSITION_Y)
+                .setInterpolator(AnimationUtils.FAST_OUT_SLOW_IN_INTERPOLATOR)
+                .setDuration(ANIMATION_DURATION)
+                .setListener(new ViewPropertyAnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationStart(View view) {
+                        mView.animateChildrenOut(0, ANIMATION_FADE_DURATION);
+                    }
+
+                    @Override
+                    public void onAnimationEnd(View view) {
+                        onViewHidden(event);
+                    }
+                })
+                .start();
+
+    }
+
+    final void hideView(int event) {
+        if (mView.getVisibility() != View.VISIBLE || isBeingDragged()) {
+            onViewHidden(event);
+        } else {
+            animateViewOut(event);
+        }
+    }
+
+    private void onViewHidden(int event) {
+        SnackbarManager.getInstance().onDismissed(mManagerCallback);
+
+        if (mCallback != null) {
+            mCallback.onDismissed(this, event);
+        }
+
+        final ViewParent parent = mView.getParent();
+        if (parent instanceof ViewGroup) {
+            ((ViewGroup) parent).removeView(mView);
+        }
+    }
+
+    private boolean isBeingDragged() {
+        final ViewGroup.LayoutParams lp = mView.getLayoutParams();
+
+        if (lp instanceof CoordinatorLayout.LayoutParams) {
+            final CoordinatorLayout.LayoutParams cllp = (CoordinatorLayout.LayoutParams) lp;
+            final CoordinatorLayout.Behavior behavior = cllp.getBehavior();
+
+            if (behavior instanceof SwipeDismissBehavior) {
+                return ((SwipeDismissBehavior) behavior).getDragState() != SwipeDismissBehavior.STATE_IDLE;
+            }
+        }
+        return false;
+    }
+
+    public static class SnackbarLayout extends LinearLayout {
+        private TextView mMessageView;
+        private FrameLayout mTimerView;//타이머를 위함
+        private ImageView mTimerImage;//타이머를 위함
+        private Button mActionView;//not used
+
+        private int mMaxWidth;
+        private final int mMaxInlineActionWidth;
+
+        interface OnLayoutChangeListener {
+            void onLayoutChange(View view, int left, int top, int right, int bottom);
+        }
+
+        interface OnAttachStateChangeListener {
+            void onViewAttachedToWindow(View v);
+            void onViewDetachedFromWindow(View v);
+        }
+
+        private TSnackbar.SnackbarLayout.OnLayoutChangeListener mOnLayoutChangeListener;
+        private TSnackbar.SnackbarLayout.OnAttachStateChangeListener mOnAttachStateChangeListener;
+
+        public SnackbarLayout(Context context) {
+            this(context, null);
+        }
+
+        public SnackbarLayout(Context context, AttributeSet attrs) {
+            super(context, attrs);
+//            TypedArray a = context.obtainStyledAttributes(attrs, R.styleable.SnackbarLayout);
+//            mMaxWidth = a.getDimensionPixelSize(R.styleable.SnackbarLayout_android_maxWidth, -1);
+            mMaxInlineActionWidth = 0;//a.getDimensionPixelSize(R.styleable.SnackbarLayout_maxActionInlineWidth, -1);
+//            if (a.hasValue(R.styleable.SnackbarLayout_elevation)) {
+//                ViewCompat.setElevation(this, a.getDimensionPixelSize(R.styleable.SnackbarLayout_elevation, 0));
+//            }
+//            a.recycle();
+
+            setClickable(true);
+            LayoutInflater.from(context).inflate(R.layout.ti_snackbar_layout_include_button, this);
+            ViewCompat.setAccessibilityLiveRegion(this, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
+        }
+
+        @Override
+        protected void onFinishInflate() {
+            super.onFinishInflate();
+            mMessageView = findViewById(R.id.snackbar_text);
+            mTimerView   = null;//findViewById(R.id.snackbar_timer_layout);   //used, added
+            mTimerImage  = null;//findViewById(R.id.snackbar_timerCountImage);//used, added
+
+            mActionView       = findViewById(R.id.snackbar_action);//not used
+        }
+
+        public TextView getMessageView() {
+            return mMessageView;
+        }
+        public FrameLayout getTimerView() { return mTimerView; }//used, added
+        public ImageView getTimerImage() { return mTimerImage; }//used, added
+
+        public Button getActionView() {
+            return mActionView;
+        }//not used
+
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+
+            if (mMaxWidth > 0 && getMeasuredWidth() > mMaxWidth) {
+                widthMeasureSpec = MeasureSpec.makeMeasureSpec(mMaxWidth, MeasureSpec.EXACTLY);
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            }
+
+            final int multiLineVPadding = 0;//getResources().getDimensionPixelSize(R.dimen.design_snackbar_padding_vertical);
+            final int singleLineVPadding = 0;//getResources().getDimensionPixelSize(R.dimen.design_snackbar_padding_vertical);
+            final boolean isMultiLine = mMessageView.getLayout().getLineCount() > 1;
+
+            boolean remeasure = false;
+            if (isMultiLine && mMaxInlineActionWidth > 0
+                    && mMessageView.getMeasuredWidth() > mMaxInlineActionWidth) {
+                if (updateViewsWithinLayout(VERTICAL, multiLineVPadding,multiLineVPadding)) {
+                    remeasure = true;
+
+                    //2줄일때의 timerView의 높이 조정.
+                    int paddingDp = 10;
+                    //Context context = BasicApp.getInstance().getContext();
+                    float density = context.getResources().getDisplayMetrics().density;
+                    int paddingPixel = (int)(paddingDp * density);
+                    mTimerView.setPadding(0, paddingPixel,0,0);
+                }
+            } else {
+                final int messagePadding = isMultiLine ? multiLineVPadding : singleLineVPadding;
+                if (updateViewsWithinLayout(HORIZONTAL, messagePadding, messagePadding)) {
+                    remeasure = true;
+                }
+            }
+
+            if (remeasure) {
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            }
+        }
+
+        void animateChildrenIn(int delay, int duration) {
+            mMessageView.setAlpha(0f);
+            ViewCompat.animate(mMessageView)
+                    .alpha(1f)
+                    .setDuration(duration)
+                    .setStartDelay(delay)
+                    .start();
+
+//            if (mActionView.getVisibility() == VISIBLE) {
+//                mActionView.setAlpha(0f);
+//                ViewCompat.animate(mActionView)
+//                        .alpha(1f)
+//                        .setDuration(duration)
+//                        .setStartDelay(delay)
+//                        .start();
+//            }
+        }
+
+        void animateChildrenOut(int delay, int duration) {
+            mMessageView.setAlpha(1f);
+            ViewCompat.animate(mMessageView)
+                    .alpha(0f)
+                    .setDuration(duration)
+                    .setStartDelay(delay)
+                    .start();
+
+//            if (mActionView.getVisibility() == VISIBLE) {
+//                mActionView.setAlpha(1f);
+//                ViewCompat.animate(mActionView)
+//                        .alpha(0f)
+//                        .setDuration(duration)
+//                        .setStartDelay(delay)
+//                        .start();
+//            }
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            if (mOnLayoutChangeListener != null) {
+                mOnLayoutChangeListener.onLayoutChange(this, l, t, r, b);
+            }
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (mOnAttachStateChangeListener != null) {
+                mOnAttachStateChangeListener.onViewAttachedToWindow(this);
+            }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            if (mOnAttachStateChangeListener != null) {
+                mOnAttachStateChangeListener.onViewDetachedFromWindow(this);
+            }
+        }
+
+        void setOnLayoutChangeListener(TSnackbar.SnackbarLayout.OnLayoutChangeListener onLayoutChangeListener) {
+            mOnLayoutChangeListener = onLayoutChangeListener;
+        }
+
+        void setOnAttachStateChangeListener(TSnackbar.SnackbarLayout.OnAttachStateChangeListener listener) {
+            mOnAttachStateChangeListener = listener;
+        }
+
+        private boolean updateViewsWithinLayout(final int orientation, final int messagePadTop, final int messagePadBottom) {
+            boolean changed = false;
+            if (orientation != getOrientation()) {
+                setOrientation(orientation);
+                changed = true;
+            }
+            if (mMessageView.getPaddingTop() != messagePadTop
+                    || mMessageView.getPaddingBottom() != messagePadBottom) {
+                updateTopBottomPadding(mMessageView, messagePadTop, messagePadBottom);
+                changed = true;
+            }
+            return changed;
+        }
+
+        private static void updateTopBottomPadding(View view, int topPadding, int bottomPadding) {
+            if (ViewCompat.isPaddingRelative(view)) {
+                ViewCompat.setPaddingRelative(view,
+                        ViewCompat.getPaddingStart(view), topPadding,
+                        ViewCompat.getPaddingEnd(view), bottomPadding);
+            } else {
+                view.setPadding(view.getPaddingLeft(), topPadding, view.getPaddingRight(), bottomPadding);
+            }
+        }
+    }
+
+    final class Behavior extends SwipeDismissBehavior<TSnackbar.SnackbarLayout> {
+        @Override
+        public boolean canSwipeDismissView(@NonNull View child) {
+            return child instanceof TSnackbar.SnackbarLayout;
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(CoordinatorLayout parent, @NonNull TSnackbar.SnackbarLayout child, MotionEvent event) {
+
+
+            if (parent.isPointInChildBounds(child, (int) event.getX(), (int) event.getY())) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        SnackbarManager.getInstance().cancelTimeout(mManagerCallback);
+                        break;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        SnackbarManager.getInstance().restoreTimeout(mManagerCallback);
+                        break;
+                }
+            }
+
+            return super.onInterceptTouchEvent(parent, child, event);
+        }
+    }
+}

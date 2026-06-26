@@ -1,0 +1,47 @@
+//1.
+//read file asset
+//get stream at read file
+//conversion from get stream file to base64
+//애셋으로 부터 파일 읽기
+//읽은 파일로부터 스트림 생성하여 읽기
+//파일 스트림을 base64로 변환하기(그래야, 웹브라우저에 <img> 태그의 src 지정 가능.
+
+//2.
+//image file to base64 or compression
+//이미지 파일을 압축하는 방법
+//서버에서 압축된 이미지를 전송하고, 클라이언트에선 압축된 이미지를 수신, 이후에 압축울 풀어서 base64f로 <img> 태그의 src 지정.
+//seasonal-holidays-2022-6753651837109831.7-ladc.gif이미지의 원본 사이즈 : 273KB
+//base64로 전환된 이미지의 사이즈 : 51KB
+//대략 1/5 수준으로 사이즈를 줄일 수 있다.
+
+//3.
+//html문서의 트리 구조를 어떻게 저장할 것인가
+
+//4.
+//table
+//tbody
+//tr
+//th 
+//td
+//<body>
+  <header>
+  <nav>
+  <section>
+  <aside>
+//<ul> <li>
+//<ol> <li>
+//<section> <li>
+
+<br>
+<p>
+<b>
+<i>
+<h1>
+<a> !!!
+<img> !!!
+<table>
+<div>
+<span>
+<ul>
+<li>
+<form>

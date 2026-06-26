@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <title>jQuery with MobQuery</title>
+</head>
+<body>
+<h1 id="jb">MobQuery HTML TEST</h1>
+<script src="http://code.jquery.com/jquery-3.3.1.min.js"></script>
+<script>
+    window.onload = function() {
+        //getInputData();
+        //alert('onload #1');
+    };
+
+
+    function getInputData() {
+        var uid = document.getElementById("uid");
+        var upw = document.getElementById("upw");
+
+        uid.addEventListener('input', function (evt) {
+            var uid_value = document.getElementById("uid").value;
+
+            //alert('uid input ' + uid_value);
+            var message = 'uid : ' + uid_value;
+            showToast(message);
+        });
+        upw.addEventListener('input', function (evt) {
+            var upw_value = document.getElementById("upw").value;
+
+            //alert('upw : ' + upw_value);
+            var message = 'upw input ' + upw_value;
+            showToast(message);
+        });
+    };
+
+    function showToast(message) {
+        alert(message);
+    };
+
+    $( '#jb' ).css( 'color', 'red' );
+</script>
+
+<div class="login_main" style="">
+    <div class="input_div">
+        <label for="uid" class="type-h3">아이디(이메일)</label>
+        <input type="email" id="uid" class="input1" maxlength="50" autocomplete="email">
+    </div>
+    <div class="input_div">
+        <label for="upw" class="type-h3">비밀번호</label>
+        <input type="password" id="upw" class="input1 input_password" maxlength="100" autocomplete="current-password">
+    </div>
+</div>
+
+</body>
+</html>
+<!--
+	document.getElementById('uid').value
+	document.getElementById('upw').value
+-->

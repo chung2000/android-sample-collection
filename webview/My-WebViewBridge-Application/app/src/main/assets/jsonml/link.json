@@ -1,0 +1,15 @@
+//<link rel="apple-touch-icon" href="이미지경로.png" />
+//<link href="styles/style.css" rel="stylesheet" type="text/css">
+//<link rel="stylesheet" href="/examples/media/expand_style.css">
+[
+  {
+    "rel":"stylesheet",
+    "href":"styles_20221210_google.css",
+    "type":"text/css"
+  },
+  {
+    "rel":"apple-touch-icon",
+    "href":"이미지경로.png",
+    "type":"text/css"
+  }
+]

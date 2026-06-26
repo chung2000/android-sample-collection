@@ -1,0 +1,97 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.example.mygradlebuildapplication"
+        minSdk 21
+        targetSdk 32
+        versionCode 101
+        versionName "1.01"
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+
+            manifestPlaceholders = [android_label:"My GradleBuild Application-release"]
+        }
+
+        debug {
+            manifestPlaceholders = [android_label:"My GradleBuild Application-debug"]
+
+            //TEST
+            println '======================================================'
+            println 'Hello world!'
+            println("os.name = " + System.properties['os.name']);
+            //println("ideahome = " + System.properties['ideahome']);//null
+            //println("idea.home = " + System.properties['idea.home']);//null
+            //println("IDEA_HOME = " + (System.getenv("IDEA_HOME")) );//null
+            println("rootProject.name = " + rootProject.name);
+            println("project.name = " + project.name);
+            println "project dir:  ${System.getProperty("user.dir")}";
+            println("rootDir.path = " + rootDir.path);
+            //println("idea.config.path = " + System.properties['idea.config.path']);//null
+            //println("idea.system.path = " + System.properties['idea.system.path']);//null
+            println("user.home = " + System.properties['user.home']);
+            //println("IDEA_HOME = " + (System.getenv("IDEA_HOME")) );//null
+            //println("USER_HOME = " + (System.getenv("USER_HOME")) );//null
+            //println("product = " + System.properties['product']);//null
+
+            //println "${ant.properties[file.name]}"
+
+            //Failed
+            //ENV = System.getenv();
+            //HOME = ENV['HOME'];
+            //println("HOME = " + HOME);
+        }
+
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    flavorDimensions 'editor'
+    productFlavors {
+        intellij {
+            dimension 'editor'
+            buildTypes {
+                release {
+
+                }
+
+                debug {
+
+                }
+            }
+        }
+        androidstudio {
+            dimension 'editor'
+            buildTypes {
+                release {
+
+                }
+
+                debug {
+                    manifestPlaceholders = [android_label:"My GradleBuild Application-androidstudio-debug"]
+                }
+            }
+        }
+    }
+}
+
+dependencies {
+
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.10.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
+}

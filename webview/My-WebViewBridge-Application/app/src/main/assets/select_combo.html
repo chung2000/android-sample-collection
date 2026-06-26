@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <title>jQuery with MobQuery</title>
+</head>
+<body>
+<h1 id="jb">MobQuery HTML TEST</h1>
+<script src="http://code.jquery.com/jquery-3.3.1.min.js"></script>
+<script>
+/*
+//1. By id
+var name_by_id = $('#test_id').attr('name');
+var class_by_id = $('#test_id').attr('class');
+//2. By class
+var name_by_class = $('.test_class').attr('name');
+var id_by_class = $('.test_class').attr('id');
+//3. By name
+var id_by_name = $('[name="test_name"]').attr('id');
+var class_by_name = $('[name="test_name"]').attr('class');
+*/
+    window.onload = function() {
+        //getInputData();
+        //alert('onload #1');
+    };
+
+    function changeLangSelect() {
+        var langSelect = document.getElementById("ucombo");
+        //var langSelect = $('#ucombo').attr('name');
+        var $langSelect = $("#ucombo");
+        console.log($langSelect.val());  // jQuery select에서 제공하는 모든 것을 보여준다.
+        //console.log($langSelect[0]);  // 이경우 실제 div의 내용이 보여진다.
+
+        // select element에서 선택된 option의 value가 저장된다.
+        var selectValue = langSelect.options[langSelect.selectedIndex].value;
+
+        // select element에서 선택된 option의 text가 저장된다.
+        var selectText = langSelect.options[langSelect.selectedIndex].text;
+
+        const result = document.querySelector('.result');
+        result.textContent = `You like ${event.target.value}`;
+
+        setActivity($langSelect.val());
+    };
+
+    function setActivity(num) {
+        if (window != null && window.MyWebView != null) {
+            window.MyWebView.setActivity(num);
+        } else {
+            alert(num);
+        }
+    };
+</script>
+
+<div class="main" style="">
+    <form>
+        <select id="ucombo" name="language" onchange="changeLangSelect()">
+            <option value="none">=== 선택 ===</option>
+            <option value="1">1번</option>
+            <option value="2">2번</option>
+            <option value="3">3번</option>
+            <option value="4">4번</option>
+            <option value="5">4번</option>
+        </select>
+    </form>
+</div>
+
+<div class="result"></div>
+
+</body>
+</html>
+<!--
+	document.getElementById('uid').value
+	document.getElementById('upw').value
+-->

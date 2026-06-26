@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">My CardView Application</string>
+
+    <string name="title">title</string>
+    <string name="content_description_media">content_description_media</string>
+    <string name="secondary_text">secondary_text</string>
+    <string name="supporting_text">supporting_text</string>
+    <string name="action_1">action_1</string>
+    <string name="action_2">action_2</string>
+</resources>

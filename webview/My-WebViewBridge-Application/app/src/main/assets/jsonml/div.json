@@ -1,0 +1,52 @@
+//<div style="background-color:cyan">구역1</div>
+//<div style="width:100px; height:100px; background-color:#CF0">구역2</div>
+//<div style="width:50px; height:50px; border:1px solid black; background-color:yellow">세번째 영역</div>
+//<div style="width:100px; height:50px; border:3px solid black; float:right">네번째 영역</div>
+//<div style="width:30; height:30px background-color:green; float:left; margin:30px;">네번째 영역</div>
+[
+  {
+    "style":
+    {
+      "background-color":"cyan"
+    },
+    "payload":"구역1"
+  },
+  {
+    "style" :
+    {
+      "width":"100px",
+      "height":"100px",
+      "background-color":"#CF0"
+    },
+    "payload":"구역2"
+  },
+  {
+    "style" : {
+      "width":"50px",
+      "height":"50px",
+      "border":"1px solid black",
+      "background-color":"yellow"
+    },
+    "payload" : "세번째 영역"
+  },
+
+  {
+    "style" : {
+      "width":"100px",
+      "height":"50px",
+      "border":"3px solid black",
+      "float":"right"
+    },
+    "payload" : "네번째 영역"
+  },
+  {
+    "style" : {
+      "width":"30",
+      "height":"30px",
+      "background-color":"green",
+      "float":"left",
+      "margin":"30px;"
+    },
+    "payload" : "다섯번째 영역"
+  }
+]

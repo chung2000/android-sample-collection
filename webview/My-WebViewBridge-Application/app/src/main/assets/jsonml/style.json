@@ -1,0 +1,26 @@
+//css
+
+//body { background-color: lightyellow; }
+//p { color: red; text-decoration: underline; }
+//h1 {
+//  color: maroon;
+//  margin-left: 40px;
+//}
+[
+  {
+    "body":
+    {
+      "background-color":"lightyellow"
+    },
+    "p":
+    {
+      "color":"red",
+      "text-decoration":"underline"
+    },
+    "h1":
+    {
+      "color":"maroon",
+      "margin-left":"40px"
+    }
+  }
+]

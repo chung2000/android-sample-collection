@@ -1,0 +1,24 @@
+/*
+href: 클릭시 이동 할 링크
+target: 링크를 여는 방법
+_self: 현재 페이지 (기본값)
+_blank: 새 탭
+_parent: 부모 페이지로, iframe 등이 사용된 환경에서 쓰입니다.
+_top: 최상위 페이지로, iframe 등이 사용된 환경에서 쓰입니다.
+프레임이름: 직접 프레임이름을 명시해서 사용할 수도 있습니다.
+*/
+
+//< a > 태그는 "anchor" 정박지 또는 닻의 축약어이다.
+//href 속성의 경우 hypertext reference 축약어로 연결할 웹사이트 주소를 지정한다.
+//title 속성은 해당 링크에 마우스를 갖다 놓으면 link에 관환 설명이 나온다.
+//target의 속성은 링크를 클릭할 경우 어떻게 할 것인지 설정한다.
+
+//<a href="http://www.naver.com">Go Naver</a><br>
+//<a href="http://google.co.kr" target="_blank">Go Google (new window)</a>
+[
+  {
+    "href":"https://www.google.co.kr",
+    "target": "_blank",
+    "text":"구글 링크"
+  }
+]
